@@ -19,7 +19,7 @@ services:
       # The home mount persists mise tools, downloads, config, and state.
       - "${APP_DATA_ROOT:-/data/compose/appdata}/devbox/home:/home/dev"
       - "${APP_DATA_ROOT:-/data/compose/appdata}/devbox/ssh:/etc/devbox/ssh"
-      - "${DEV_WORKSPACE_ROOT:-/data/compose/appdata}/devbox/workspace:/workspace"
+      - "${DEV_WORKSPACE_ROOT:-/data/compose/workspace}:/workspace"
     # The OCI daemon enables this globally. Disable it only for this trusted
     # single-user dev container so passwordless sudo works inside the box.
     security_opt:
