@@ -2,6 +2,13 @@
 
 FROM ubuntu:24.04
 
+# Pinned tool versions. Bump these deliberately so rebuilds stay reproducible.
+ARG CODE_SERVER_VERSION=4.146.0
+ARG OPENCODE_VERSION=2.4.3
+ARG MISE_VERSION=2026.11.15
+ARG MICRO_VERSION=2.0.15
+ARG TARGETARCH
+
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
@@ -30,12 +37,14 @@ RUN apt-get update \
 # 2. Install development tools
 RUN curl -fsSL https://code-server.dev/install.sh \
         | sh -s -- --method standalone --prefix /usr/local \
+            --version "${CODE_SERVER_VERSION}" \
     && rm -rf /root/.cache/code-server \
     && code-server --version
 
 RUN install_home="$(mktemp -d)" \
     && curl -fsSL https://opencode.ai/v2/install \
         | HOME="${install_home}" bash -s -- --no-modify-path \
+            --version "${OPENCODE_VERSION}" \
     && install -m 0755 \
         "${install_home}/.opencode/bin/opencode" \
         /usr/local/bin/opencode \
@@ -43,12 +52,20 @@ RUN install_home="$(mktemp -d)" \
     && opencode --version
 
 RUN curl -fsSL https://mise.run \
-        | MISE_INSTALL_PATH=/usr/local/bin/mise MISE_INSTALL_HELP=0 sh \
+        | MISE_VERSION="v${MISE_VERSION}" MISE_INSTALL_PATH=/usr/local/bin/mise \
+            MISE_INSTALL_HELP=0 sh \
     && mise --version \
     && ln -s /bin/true /usr/local/bin/xdg-open
 
-RUN cd /usr/local/bin \
-    && curl -fsSL https://getmic.ro | GETMICRO_REGISTER=no bash \
+# getmic.ro always installs the latest release, so fetch the pinned tarball.
+RUN case "${TARGETARCH}" in \
+        arm64) micro_platform=linux-arm64 ;; \
+        amd64) micro_platform=linux64 ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL \
+        "https://github.com/micro-editor/micro/releases/download/v${MICRO_VERSION}/micro-${MICRO_VERSION}-${micro_platform}.tar.gz" \
+        | tar -xz -C /usr/local/bin --strip-components=1 "micro-${MICRO_VERSION}/micro" \
     && micro -version
 
 # Automation uses bash; interactive users can start fish explicitly.
