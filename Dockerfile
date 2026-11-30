@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM ubuntu:24.04
+FROM debian:trixie-slim
 
 # Pinned tool versions. Bump these deliberately so rebuilds stay reproducible.
 ARG OPENCODE_VERSION=2.4.3
