@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# shellcheck source=scripts/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
 app_data_root="${APP_DATA_ROOT:-/data/compose/appdata}"
 workspace_root="${DEV_WORKSPACE_ROOT:-/data/compose/workspace}"
 puid="${PUID:-1001}"
 pgid="${PGID:-1001}"
 
-if [[ "$(id -u)" -ne 0 ]]; then
-    echo "run this script as root on the OCI host" >&2
-    exit 1
-fi
+[[ "$(id -u)" -eq 0 ]] || die "run this script as root on the OCI host"
 
 install -d -m 0750 -o "${puid}" -g "${pgid}" \
     "${app_data_root}/devbox/home" \

@@ -84,6 +84,7 @@ RUN groupadd --gid 1001 dev \
 
 # 3. Copy configuration files and scripts
 COPY config/sshd_config /etc/ssh/sshd_config
+COPY scripts/lib.sh /usr/local/lib/devbox/lib.sh
 COPY scripts/healthcheck.sh /usr/local/bin/devbox-healthcheck
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
 
