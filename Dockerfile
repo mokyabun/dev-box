@@ -3,10 +3,10 @@
 FROM ubuntu:24.04
 
 # Pinned tool versions. Bump these deliberately so rebuilds stay reproducible.
-ARG CODE_SERVER_VERSION=4.146.0
 ARG OPENCODE_VERSION=2.4.3
 ARG MISE_VERSION=2026.11.15
 ARG MICRO_VERSION=2.0.15
+ARG ZELLIJ_VERSION=0.46.1
 ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -35,12 +35,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Install development tools
-RUN curl -fsSL https://code-server.dev/install.sh \
-        | sh -s -- --method standalone --prefix /usr/local \
-            --version "${CODE_SERVER_VERSION}" \
-    && rm -rf /root/.cache/code-server \
-    && code-server --version
-
 RUN install_home="$(mktemp -d)" \
     && curl -fsSL https://opencode.ai/v2/install \
         | HOME="${install_home}" bash -s -- --no-modify-path \
@@ -67,6 +61,17 @@ RUN case "${TARGETARCH}" in \
         "https://github.com/micro-editor/micro/releases/download/v${MICRO_VERSION}/micro-${MICRO_VERSION}-${micro_platform}.tar.gz" \
         | tar -xz -C /usr/local/bin --strip-components=1 "micro-${MICRO_VERSION}/micro" \
     && micro -version
+
+# The gnu builds include the web client used for the browser terminal.
+RUN case "${TARGETARCH}" in \
+        arm64) zellij_arch=aarch64 ;; \
+        amd64) zellij_arch=x86_64 ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL \
+        "https://github.com/zellij-org/zellij/releases/download/v${ZELLIJ_VERSION}/zellij-${zellij_arch}-unknown-linux-gnu.tar.gz" \
+        | tar -xz -C /usr/local/bin zellij \
+    && zellij --version
 
 # Automation uses bash; interactive users can start fish explicitly.
 RUN groupadd --gid 1001 dev \
@@ -99,17 +104,17 @@ ENV HOME=/home/dev \
     MISE_DATA_DIR=/home/dev/.local/share/mise \
     MISE_CACHE_DIR=/home/dev/.cache/mise \
     MISE_STATE_DIR=/home/dev/.local/state/mise \
-    CODE_SERVER_PORT=8080 \
+    ZELLIJ_WEB_PORT=8082 \
     OPENCODE_PORT=4096 \
     SSH_PORT=2222 \
-    ENABLE_CODE_SERVER=true \
+    ENABLE_ZELLIJ_WEB=true \
     ENABLE_OPENCODE=true \
     ENABLE_SSH=true
 
 # 5. Set working directory and expose ports
 WORKDIR /workspace
 
-EXPOSE 8080 4096 2222
+EXPOSE 8082 4096 2222
 
 # 6. Set healthcheck and entrypoint
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \

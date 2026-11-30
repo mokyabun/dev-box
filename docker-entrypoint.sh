@@ -51,6 +51,7 @@ install -d -m 0755 -o "${PUID}" -g "${PGID}" \
     "${dev_home}/.local/share/mise" \
     "${dev_home}/.local/state/mise" \
     "${dev_home}/.cache/mise" \
+    "${dev_home}/.config/zellij" \
     "${dev_home}/.ssh"
 
 if [[ -n "${DEVBOX_SSH_AUTHORIZED_KEYS:-}" ]]; then
@@ -90,22 +91,37 @@ shutdown() {
 }
 trap shutdown TERM INT EXIT
 
-if is_true "${ENABLE_CODE_SERVER}"; then
-    if [[ -z "${CODE_SERVER_PASSWORD:-}" && -z "${CODE_SERVER_HASHED_PASSWORD:-}" ]]; then
-        echo "CODE_SERVER_PASSWORD or CODE_SERVER_HASHED_PASSWORD is required when code-server is enabled" >&2
-        exit 1
+# Zellij only reads these web server options from its config file, so make
+# sure the user's config has them without overwriting anything already set.
+ensure_zellij_option() {
+    local config="$1" key="$2" line="$3"
+    if ! grep -Eqs "^[[:space:]]*${key}([[:space:]]|$)" "${config}"; then
+        if [[ -s "${config}" && -n "$(tail -c 1 "${config}")" ]]; then
+            printf '\n' >> "${config}"
+        fi
+        printf '%s\n' "${line}" >> "${config}"
     fi
-    start_process code-server \
-        env \
-        -u CODE_SERVER_PASSWORD \
-        -u CODE_SERVER_HASHED_PASSWORD \
-        PASSWORD="${CODE_SERVER_PASSWORD:-}" \
-        HASHED_PASSWORD="${CODE_SERVER_HASHED_PASSWORD:-}" \
-        gosu "${dev_user}" code-server \
-        --bind-addr "0.0.0.0:${CODE_SERVER_PORT}" \
-        --auth password \
-        --disable-telemetry \
-        "${WORKSPACE_DIR}"
+}
+
+if is_true "${ENABLE_ZELLIJ_WEB}"; then
+    zellij_config="${dev_home}/.config/zellij/config.kdl"
+    # TLS terminates at the reverse proxy, so serve plain HTTP inside the
+    # container network.
+    ensure_zellij_option "${zellij_config}" \
+        dangerously_allow_web_serving_without_a_certificate \
+        'dangerously_allow_web_serving_without_a_certificate true'
+    # Let sessions started over SSH be attached from the browser too.
+    ensure_zellij_option "${zellij_config}" web_sharing 'web_sharing "on"'
+    chown "${PUID}:${PGID}" "${zellij_config}"
+
+    if [[ ! -s "${dev_home}/.local/share/zellij/tokens.db" ]]; then
+        log "no zellij web login token yet; create one with: zellij web --create-token"
+    fi
+
+    start_process zellij-web \
+        gosu "${dev_user}" zellij web --start \
+        --ip 0.0.0.0 \
+        --port "${ZELLIJ_WEB_PORT}"
 fi
 
 if is_true "${ENABLE_OPENCODE}"; then

@@ -8,12 +8,9 @@ is_true() {
     esac
 }
 
-check_http() {
-    curl --silent --show-error --output /dev/null --max-time 3 "$1"
-}
-
-if is_true "${ENABLE_CODE_SERVER:-true}"; then
-    check_http "http://127.0.0.1:${CODE_SERVER_PORT:-8080}/healthz"
+if is_true "${ENABLE_ZELLIJ_WEB:-true}"; then
+    curl --silent --show-error --fail --output /dev/null --max-time 3 \
+        "http://127.0.0.1:${ZELLIJ_WEB_PORT:-8082}/info/version"
 fi
 
 if is_true "${ENABLE_OPENCODE:-true}"; then
